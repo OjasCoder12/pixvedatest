@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image Q&A Extractor</title>
+    <script src="https://js.puter.com/v2/"></script>
+    <script src="https://apifreellm.com/apifree.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 1.1em;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .upload-section {
+            border: 3px dashed #667eea;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            background: #f8f9ff;
+            margin-bottom: 30px;
+            transition: all 0.3s;
+        }
+
+        .upload-section:hover {
+            border-color: #764ba2;
+            background: #f0f2ff;
+        }
+
+        .upload-section input[type="file"] {
+            display: none;
+        }
+
+        .upload-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 40px;
+            border: none;
+            border-radius: 25px;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .upload-btn:hover {
+            transform: scale(1.05);
+        }
+
+        .preview-image {
+            max-width: 100%;
+            max-height: 300px;
+            margin: 20px 0;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .status {
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+            font-weight: 500;
+        }
+
+        .status.processing {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeeba;
+        }
+
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .ocr-text {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            border-left: 4px solid #667eea;
+            white-space: pre-wrap;
+            font-family: 'Courier New', monospace;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .qna-container {
+            margin-top: 30px;
+        }
+
+        .qna-pair {
+            background: #ffffff;
+            border: 1px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .question {
+            font-weight: 600;
+            color: #667eea;
+            font-size: 1.1em;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: start;
+        }
+
+        .question::before {
+            content: "Q: ";
+            font-weight: 700;
+            margin-right: 8px;
+            color: #764ba2;
+        }
+
+        .answer {
+            color: #333;
+            line-height: 1.6;
+            padding-left: 25px;
+            display: flex;
+            align-items: start;
+        }
+
+        .answer::before {
+            content: "A: ";
+            font-weight: 700;
+            margin-right: 8px;
+            color: #667eea;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-left: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📸 Image Q&A Extractor</h1>
+            <p>Upload an image with questions and answers - AI will extract them for you</p>
+        </div>
+
+        <div class="content">
+            <div class="upload-section">
+                <input type="file" id="image-input" accept="image/*">
+                <button class="upload-btn" onclick="document.getElementById('image-input').click()">
+                    📁 Choose Image
+                </button>
+                <p style="margin-top: 15px; color: #666;">Supported formats: JPG, PNG, GIF, WebP</p>
+            </div>
+
+            <div id="preview-container" class="hidden">
+                <h3>Preview:</h3>
+                <img id="preview" class="preview-image">
+            </div>
+
+            <div id="status" class="hidden"></div>
+
+            <div id="ocr-section" class="hidden">
+                <h3>Extracted Text:</h3>
+                <div id="ocr-text" class="ocr-text"></div>
+            </div>
+
+            <div id="qna-section" class="hidden">
+                <h3>Questions & Answers:</h3>
+                <div id="qna-container" class="qna-container"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Store the uploaded image data
+        let uploadedImageData = null;
+
+        // Handle file selection
+        document.getElementById('image-input').addEventListener('change', async function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            // Show preview
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                uploadedImageData = event.target.result;
+                document.getElementById('preview').src = uploadedImageData;
+                document.getElementById('preview-container').classList.remove('hidden');
+            };
+            reader.readAsDataURL(file);
+
+            // Start processing
+            await processImage(file);
+        });
+
+        async function processImage(file) {
+            // Reset sections
+            document.getElementById('ocr-section').classList.add('hidden');
+            document.getElementById('qna-section').classList.add('hidden');
+            
+            // Show processing status
+            showStatus('processing', 'Step 1/2: Extracting text from image... <span class="loading"></span>');
+
+            try {
+                // Convert file to data URL as required by Puter.js
+                const dataUrl = await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result);
+                    reader.onerror = () => reject(new Error('Failed to read file'));
+                    reader.readAsDataURL(file);
+                });
+
+                // Step 1: Extract text using OCR
+                let ocrText;
+                try {
+                    ocrText = await puter.ai.img2txt(dataUrl);
+                    
+                    if (!ocrText || ocrText.trim() === '') {
+                        showStatus('error', '❌ No text found in the image. Please try another image.');
+                        return;
+                    }
+
+                    // Show extracted text
+                    document.getElementById('ocr-text').textContent = ocrText;
+                    document.getElementById('ocr-section').classList.remove('hidden');
+                    
+                    showStatus('processing', 'Step 2/2: Analyzing text and extracting Q&A pairs... <span class="loading"></span>');
+
+                } catch (error) {
+                    showStatus('error', '❌ Error extracting text: ' + error.message);
+                    return;
+                }
+
+                // Step 2: Use apifree LLM to extract Q&A pairs
+                try {
+                    const prompt = `You are a helpful assistant that extracts question and answer pairs from text. 
+
+Analyze the following text and extract all question-answer pairs. Return them as a JSON array where each object has "question" and "answer" fields.
+
+If there are no clear Q&A pairs, try to identify any questions and their corresponding answers in the text.
+
+If there is no answer in the text, generate it yourself based on the question.
+
+Return ONLY valid JSON in this format (no markdown, no code blocks, just pure JSON):
+[
+  {"question": "Question 1 text", "answer": "Answer 1 text"},
+  {"question": "Question 2 text", "answer": "Answer 2 text"}
+]
+
+Text to analyze:
+${ocrText}`;
+
+                    const response = await apifree.chat(prompt);
+                    
+                    // Extract JSON from response (handle markdown code blocks if present)
+                    let jsonText = response;
+                    const jsonMatch = response.match(/```(?:json)?\s*([\s\S]*?)```/);
+                    if (jsonMatch) {
+                        jsonText = jsonMatch[1];
+                    }
+                    
+                    // Clean up the response text
+                    jsonText = jsonText.trim();
+                    
+                    const qnaPairs = JSON.parse(jsonText);
+
+                    if (!Array.isArray(qnaPairs) || qnaPairs.length === 0) {
+                        showStatus('error', '❌ No question-answer pairs found in the text.');
+                        return;
+                    }
+
+                    // Display Q&A pairs
+                    displayQnAPairs(qnaPairs);
+                    showStatus('success', `✅ Successfully extracted ${qnaPairs.length} question-answer pair(s)!`);
+
+                } catch (error) {
+                    showStatus('error', '❌ Error analyzing text: ' + error.message);
+                    console.error('Full error:', error);
+                }
+
+            } catch (error) {
+                showStatus('error', '❌ Unexpected error: ' + error.message);
+                console.error('Full error:', error);
+            }
+        }
+
+        function displayQnAPairs(pairs) {
+            const container = document.getElementById('qna-container');
+            container.innerHTML = '';
+
+            pairs.forEach((pair, index) => {
+                const pairDiv = document.createElement('div');
+                pairDiv.className = 'qna-pair';
+                
+                const questionDiv = document.createElement('div');
+                questionDiv.className = 'question';
+                questionDiv.textContent = pair.question;
+                
+                const answerDiv = document.createElement('div');
+                answerDiv.className = 'answer';
+                answerDiv.textContent = pair.answer;
+                
+                pairDiv.appendChild(questionDiv);
+                pairDiv.appendChild(answerDiv);
+                container.appendChild(pairDiv);
+            });
+
+            document.getElementById('qna-section').classList.remove('hidden');
+        }
+
+        function showStatus(type, message) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.className = `status ${type}`;
+            statusDiv.innerHTML = message;
+            statusDiv.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
